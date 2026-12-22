@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+out/
+*.npz
+
+MathModels/
+/VALIDATION.md

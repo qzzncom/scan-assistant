@@ -1,0 +1,6 @@
+.DS_Store
+*.app/
+.build/
+/光照校准/
+/Assets/flat-field-default.json
+/target/

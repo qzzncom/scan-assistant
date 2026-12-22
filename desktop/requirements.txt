@@ -1,0 +1,3 @@
+-r ../Whitening/requirements.txt
+-r ../Whitening/requirements-organize.txt
+# Install rapidocr-onnxruntime==1.4.4 separately with --no-deps to use headless OpenCV.
