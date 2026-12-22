@@ -44,6 +44,8 @@ fn offline_session() {
     c.choose(true, root.clone());
     c.action("crop", json!("manual"));
     c.action("lock", json!(true));
+    // Replaying a local fixture must never overwrite the user's clipboard.
+    c.action("copy", json!(false));
     c.action("pdf", json!(true));
     c.action("primary", json!(true));
     wait_for(&mut c, |c| !c.model.status.busy);

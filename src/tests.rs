@@ -17,6 +17,21 @@ fn ready() -> Model {
     }
 }
 #[test]
+fn single_capture_copies_by_default_and_respects_a_saved_opt_out() {
+    let mut model = ready();
+    assert!(model.prefs.copy_after_capture);
+    model.prefs = serde_json::from_value(json!({"workflow": "single"})).unwrap();
+    assert!(model.prefs.copy_after_capture);
+    model.dispatch("copy", &json!(false), 0.);
+    let saved = json!(model.prefs);
+    assert_eq!(saved["copyAfterCapture"], false);
+    model.prefs = serde_json::from_value(saved).unwrap();
+    model.dispatch("workflow", &json!("timed"), 0.);
+    model.dispatch("workflow", &json!("single"), 0.);
+    assert!(!model.prefs.copy_after_capture);
+}
+
+#[test]
 fn timer_waits_for_completion_and_never_catches_up() {
     let mut m = ready();
     m.dispatch("workflow", &json!("timed"), 0.);

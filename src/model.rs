@@ -57,7 +57,7 @@ impl Default for Settings {
             smart_tone: "strong".into(),
             smart_flatten: true,
             pdf: false,
-            copy_after_capture: false,
+            copy_after_capture: true,
             text_deskew: true,
             flat_enabled: true,
         }

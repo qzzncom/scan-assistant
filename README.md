@@ -1,32 +1,34 @@
-# Scan Assistant
+# Scan Assistant · 高拍扫描助手
 
-**Document Camera Scanner · 高拍扫描助手**
+**Document Camera Scanner · Built with Rust + [NSH (Native Shell)](https://github.com/longbridge/nsh)**
 
-**Built with Rust + [NSH (Native Shell)](https://github.com/longbridge/nsh).** Scan books and documents with a USB document camera. Scan Assistant detects page turns, splits book spreads, and creates searchable PDFs on your computer. It supports macOS, with preview builds for Windows and Linux.
+[下载安装包 · Download](https://github.com/qzzncom/scan-assistant/releases/latest) · [开发者网站 · Developer website](https://qzzn.com/tools) · [智能整理](智能整理.md) · [MCP](MCP.md)
 
-[Download · 下载安装包](https://github.com/qzzncom/scan-assistant/releases/latest)  ·  [Developer website · 开发者网站](https://qzzn.com/tools)
+**一道题，拍完就能粘贴给 AI。一本练习册，翻着页就能扫进电脑。** 高拍扫描助手连接 USB 高拍仪，在本机完成裁边、展平、净白和文字识别，支持 macOS，并提供 Windows 和 Linux 试用版。
 
-使用 **Rust + NSH** 构建，支持通过 USB 高拍仪扫描书籍和文件。取景、裁切、净白、连扫去重和 PDF 文字识别都在本机完成。首次使用时允许摄像头访问并选择保存文件夹，应用会记住上次的位置。
+Capture a homework problem with a USB document camera and paste the image into an AI chat. To digitize a workbook, turn the pages while Scan Assistant captures each spread, splits the pages and builds a searchable PDF. Image processing and OCR run locally.
 
-## 0.33 界面语言与关于
+## 拍一道题，向 AI 提问
 
-在 Mac 上按 `⌘,` 打开设置，或点工具栏的摄像头设置。Windows 和 Linux 版点「设置」。在「界面语言」中手动选择后立即生效，重新打开仍保持选择。选回「跟随系统」即可恢复自动匹配。「关于」中可查看版本和开发者网站。
+数学题里有分式、几何图或手写步骤时，把题目和自己的解题过程一起拍下来，就不用重新输入公式，也不用先把照片从手机传到电脑。
 
-默认跟随系统，启动时按首选语言顺序选择简体中文、繁體中文、English、日本語、한국어、Français、Deutsch 或 Español。未匹配时使用英语。中文优先看 Hans / Hant 标记，未标记时按地区匹配，港澳台使用繁体。系统语言更改后，重新启动应用以重新匹配。
+1. 选择「单拍」。拍整页用「自动裁边」，只问一道题用「手动框选」，把题干、配图和作答一起框进去。
+2. 点「拍一张」，等图片处理完成。在支持粘贴图片的 AI 对话框里按 **⌘V**（Mac）或 **Ctrl+V**（Windows、Linux）。
+3. 检查图片是否清楚，告诉 AI 你卡在哪一步、想要哪种帮助。
 
-界面、相机提示、智能整理报告与 MCP 工具说明共用离线语言资源。原图、已有文件名、扫描内容、OCR 识别规则和 MCP 参数不随界面语言改变。macOS 也可在系统设置的「通用 → 语言与地区 → 应用程序」中单独指定语言。
+   > 请先检查我的解题步骤，指出第一处错误，给我一个提示，让我自己再试一次。等我追问时，再给出完整解析和答案。
 
-开发调试时在跟随系统模式下可为单次启动设置 `SCANNER_LANG=fr-CA`。主程序在 `src/i18n.rs` 中解析语言并传给处理进程。简体中文是源文本，其他语言存放在 `Locales/`。新增文案后请运行 `python3 -m unittest discover -s Whitening -p test_locales.py` 检查键名和占位符。
+单拍默认复制处理后的图片，可在「保存 → 复制到剪贴板」关闭。定时连拍和智能连扫不会改动剪贴板。扫描助手不会自动把作业发给 AI，发送前建议裁掉姓名、班级等个人信息。
 
-## 0.31 智能整理
+> **从 Releases 下载了 v0.33？** 首次拍摄前请先选择保存文件夹，手动打开「保存 → 复制到剪贴板」。新版源码默认开启此项，升级时会沿用已保存的选择。
 
-在右侧对当前扫描或已有图片目录运行页码与画质检查、试卷归档、分章与书签、错题提取、净白对比和文档转换。详见 [智能整理](智能整理.md)。
+## 把练习册扫进电脑
 
-Rust 的 `src/organizer.rs` 统一管理后台任务、目标来源和简报。`Whitening/organizer.py`、`organize_core.py` 和 `organize_export.py` 负责离线分析与文件输出。RapidOCR 和 [RapidLaTeXOCR 的模型](https://github.com/RapidAI/RapidLaTeXOCR/releases/tag/v0.0.0) 在 CPU 上推理。构建时按固定摘要校验公式模型，运行时不下载。
+1. 将练习册摊开放在高拍仪下，让书脊和两侧纸边都入镜。选择「智能连扫」，点一次「开始智能连扫」。
+2. 移开手，等页面出现绿色对勾再翻页。画面稳定后软件会自动拍摄、拆分左右页，并跳过已经收录的页面。铅笔字较浅时，建议选「灰度」或「原彩」。
+3. 扫完暂停，核对底部缩略图。有漏页或模糊页可以补扫、重扫或调整顺序，再点「导出 PDF」，按阅读顺序保存为可搜索的多页 PDF。
 
-## 智能体控制
-
-点击窗口上的「MCP」，按本次使用需要启用控制和图片权限。支持本机智能体调用 10 个工具。详细设置、权限、示例和命令见 [MCP.md](MCP.md)。
+如果习惯按固定节奏翻页，也可以选「定时连拍」，例如设为 5 秒。每张处理完成后开始下一轮倒计时，图片自动编号保存。需要自动判断翻页和去重时，选「智能连扫」。
 
 ## 桌面版
 
@@ -38,11 +40,11 @@ Rust 的 `src/organizer.rs` 统一管理后台任务、目标来源和简报。`
 
 Windows 和 Linux 请复制整个应用目录。可先用「打开图片」载入原片，或用「设置」下的 1 到 6 切换采集设备。桌面版请求 4K 15 FPS，实际画幅、对焦和参数控制由驱动决定。拍摄时通过画面运动和清晰度变化判断稳定。已在 Mac 上回放 4K 原片，两个 x64 版本完成交叉编译，目标系统的摄像头、窗口和剪贴板仍待实测。运行环境和自检方式见 [使用说明](desktop/使用说明.txt)。
 
-以下快捷键和访达操作适用于 Mac 版。
+首次使用请允许摄像头访问，并确认「保存」中的文件夹。应用会记住上次选择的位置。以下快捷键和访达操作适用于 Mac 版。
 
 ## 选择拍摄方式
 
-- **单拍**　按空格或点「拍一张」。在「保存」里打开「复制到剪贴板」，拍完就能粘贴成片。「预览效果」只拍摄预览，不写文件。
+- **单拍**　按空格或点「拍一张」。「复制到剪贴板」开启时，拍完就能粘贴成片。「预览效果」只拍摄预览，不写文件。
 - **定时连拍**　设定 2 到 120 秒的间隔，按空格开始或停止。上一张处理完成后重新倒计时。
 - **智能连扫**　适合翻书、逐张换纸或同时摆放多张纸。拍全纸边，点「开始智能连扫」，移开手，等蓝色虚线变为绿色实线并显示页码和对勾后换页。按空格暂停或继续。
 
@@ -76,6 +78,26 @@ Windows 和 Linux 请复制整个应用目录。可先用「打开图片」载�
 2. 在底部选中缩略图，可查看大图、调序、移除或重扫。重扫前把目标页放回原位置，点「开始重扫」。被移除的页面会移入「已移除」。
 3. 点「导出 PDF」（⌘E）会暂停连扫，等待在途页面处理完成，按当前页序生成可搜索 PDF。可以继续扫描后再次导出。退出或新建扫描前请导出最新版本。
 4. 成片、原片、页序和 PDF 保存在单独的「连扫-…」文件夹。去重索引仅在本次会话有效。手指遮挡、强反光、书脊弯曲或近似版式可能影响判断，请检查缩略图。文字识别只添加隐形搜索层，无法识别的手写或公式仍保留图片。
+
+## 界面语言与关于
+
+在 Mac 上按 `⌘,` 打开设置，或点工具栏的摄像头设置。Windows 和 Linux 版点「设置」。在「界面语言」中手动选择后立即生效，重新打开仍保持选择。选回「跟随系统」即可恢复自动匹配。「关于」中可查看版本和开发者网站。
+
+默认跟随系统，启动时按首选语言顺序选择简体中文、繁體中文、English、日本語、한국어、Français、Deutsch 或 Español。未匹配时使用英语。中文优先看 Hans / Hant 标记，未标记时按地区匹配，港澳台使用繁体。系统语言更改后，重新启动应用以重新匹配。
+
+界面、相机提示、智能整理报告与 MCP 工具说明共用离线语言资源。原图、已有文件名、扫描内容、OCR 识别规则和 MCP 参数不随界面语言改变。macOS 也可在系统设置的「通用 → 语言与地区 → 应用程序」中单独指定语言。
+
+开发调试时在跟随系统模式下可为单次启动设置 `SCANNER_LANG=fr-CA`。主程序在 `src/i18n.rs` 中解析语言并传给处理进程。简体中文是源文本，其他语言存放在 `Locales/`。新增文案后请运行 `python3 -m unittest discover -s Whitening -p test_locales.py` 检查键名和占位符。
+
+## 智能整理
+
+在右侧对当前扫描或已有图片目录运行页码与画质检查、试卷归档、分章与书签、错题提取、净白对比和文档转换。详见 [智能整理](智能整理.md)。
+
+Rust 的 `src/organizer.rs` 统一管理后台任务、目标来源和简报。`Whitening/organizer.py`、`organize_core.py` 和 `organize_export.py` 负责离线分析与文件输出。RapidOCR 和 [RapidLaTeXOCR 的模型](https://github.com/RapidAI/RapidLaTeXOCR/releases/tag/v0.0.0) 在 CPU 上推理。构建时按固定摘要校验公式模型，运行时不下载。
+
+## 智能体控制
+
+点击窗口上的「MCP」，按本次使用需要启用控制和图片权限。支持本机智能体调用 10 个工具。详细设置、权限、示例和命令见 [MCP.md](MCP.md)。
 
 ## 共用代码与系统适配
 
