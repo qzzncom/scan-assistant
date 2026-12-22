@@ -2,11 +2,21 @@
 
 **Document Camera Scanner · Built with Rust + [NSH (Native Shell)](https://github.com/longbridge/nsh)**
 
-[下载安装包 · Download](https://github.com/qzzncom/scan-assistant/releases/latest) · [开发者网站 · Developer website](https://qzzn.com/tools) · [智能整理](智能整理.md) · [MCP](MCP.md)
-
 **一道题，拍完就能粘贴给 AI。一本练习册，翻着页就能扫进电脑。** 高拍扫描助手连接 USB 高拍仪，在本机完成裁边、展平、净白和文字识别，支持 macOS，并提供 Windows 和 Linux 试用版。
 
 Capture a homework problem with a USB document camera and paste the image into an AI chat. To digitize a workbook, turn the pages while Scan Assistant captures each spread, splits the pages and builds a searchable PDF. Image processing and OCR run locally.
+
+<!-- downloads:start -->
+## 直接下载 · Download [v0.36](https://github.com/qzzncom/scan-assistant/releases/tag/v0.36)
+
+| 平台 · Platform | 系统要求 | 安装包 · Installer |
+| --- | --- | --- |
+| **Mac · Apple Silicon** | macOS 14+ | [下载 DMG](https://github.com/qzzncom/scan-assistant/releases/download/v0.36/Scan-Assistant-0.36-macOS-arm64.dmg) |
+| **Windows · x64** | Windows 10 / 11 · 试用版 | [下载 EXE](https://github.com/qzzncom/scan-assistant/releases/download/v0.36/Scan-Assistant-0.36-Windows-x64-Setup.exe) |
+| **Linux · amd64** | Ubuntu 24.04 / Debian 13 等 · 试用版 | [下载 DEB](https://github.com/qzzncom/scan-assistant/releases/download/v0.36/Scan-Assistant-0.36-Linux-amd64.deb) |
+<!-- downloads:end -->
+
+[版本说明与校验值 · Release notes](https://github.com/qzzncom/scan-assistant/releases/latest) · [开发者网站 · Developer website](https://qzzn.com/tools) · [智能整理](智能整理.md) · [MCP](MCP.md)
 
 ## 拍一道题，向 AI 提问
 
@@ -38,7 +48,9 @@ Capture a homework problem with a USB document camera and paste the image into a
 | Windows x64 试用版 | scanner-desktop.exe | OpenCV DirectShow 或 Media Foundation、RapidOCR |
 | Linux x64 试用版 | ./scanner-desktop | OpenCV 默认视频后端、RapidOCR |
 
-Windows 和 Linux 请复制整个应用目录。可先用「打开图片」载入原片，或用「设置」下的 1 到 6 切换采集设备。桌面版请求 4K 15 FPS，实际画幅、对焦和参数控制由驱动决定。拍摄时通过画面运动和清晰度变化判断稳定。已在 Mac 上回放 4K 原片，两个 x64 版本完成交叉编译，目标系统的摄像头、窗口和剪贴板仍待实测。运行环境和自检方式见 [使用说明](desktop/使用说明.txt)。
+Mac 打开 DMG，将应用拖入「应用程序」。Windows 运行 EXE 安装程序。Linux 在下载目录用 `sudo apt install ./Scan-Assistant-*-Linux-amd64.deb` 安装。
+
+Windows 和 Linux 可先用「打开图片」载入原片，或用「设置」下的 1 到 6 切换采集设备。桌面版请求 4K 15 FPS，实际画幅、对焦和参数控制由驱动决定。拍摄时通过画面运动和清晰度变化判断稳定。已在 Mac 上回放 4K 原片，两个 x64 版本完成交叉编译，目标系统的摄像头、窗口和剪贴板仍待实测。运行环境和自检方式见 [使用说明](desktop/使用说明.txt)。
 
 首次使用请允许摄像头访问。默认启用自动裁边和智能展平。没有选过保存位置时，文件保存在用户主目录下的 `Pictures/Scan Assistant`。应用会记住上次选择的位置。以下快捷键和访达操作适用于 Mac 版。
 
