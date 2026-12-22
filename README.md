@@ -2,11 +2,11 @@
 
 **Document Camera Scanner · 高拍扫描助手**
 
-Scan books and documents with a USB document camera. Scan Assistant detects page turns, splits book spreads, and creates searchable PDFs on your computer. It supports macOS, with preview builds for Windows and Linux.
+**Built with Rust + [NSH (Native Shell)](https://github.com/longbridge/nsh).** Scan books and documents with a USB document camera. Scan Assistant detects page turns, splits book spreads, and creates searchable PDFs on your computer. It supports macOS, with preview builds for Windows and Linux.
 
-[Developer website · 开发者网站](https://qzzn.com/tools)
+[Download · 下载安装包](https://github.com/qzzncom/scan-assistant/releases/latest)  ·  [Developer website · 开发者网站](https://qzzn.com/tools)
 
-用 USB 高拍仪扫描书籍和文件。取景、裁切、净白、连扫去重和 PDF 文字识别都在本机完成。首次使用时允许摄像头访问并选择保存文件夹，应用会记住上次的位置。
+使用 **Rust + NSH** 构建，支持通过 USB 高拍仪扫描书籍和文件。取景、裁切、净白、连扫去重和 PDF 文字识别都在本机完成。首次使用时允许摄像头访问并选择保存文件夹，应用会记住上次的位置。
 
 ## 0.33 界面语言与关于
 
