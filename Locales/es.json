@@ -108,12 +108,10 @@
   "清除圈选": "Borrar selección",
   "取景": "Encuadre",
   "处理方式": "Tratamiento",
-  "纸面净白": "Blanquear papel",
   "彩色增强": "Mejorar color",
   "黑白扫描": "Blanco y negro",
   "自动亮度": "Brillo automático",
   "保留原色": "Colores originales",
-  "净白算法": "Blanqueo",
   "智能展平": "Aplanado automático",
   "背景估计": "Estimar fondo",
   "白纸参考": "Referencia blanca",
@@ -599,5 +597,8 @@
   "关于": "Acerca de",
   "开发者网站": "Sitio del desarrollador",
   "设置": "Ajustes",
-  "版本 {0}": "Versión {0}"
+  "版本 {0}": "Versión {0}",
+  "未确认纸边，已保留整个选框": "Bordes imprecisos. Se ha conservado toda la selección.",
+  "已铺满 A4": "Página A4 completa",
+  "已按手动选框校正页面": "Página corregida dentro de la selección manual"
 }

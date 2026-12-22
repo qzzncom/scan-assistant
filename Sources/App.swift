@@ -511,8 +511,16 @@ struct MainView: View {
         }
     }
     func restoreFolder() {
-        switch FolderPreference().restore() {
-        case .none: break
+        let preference = FolderPreference()
+        switch preference.restore() {
+        case .none:
+            if let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first,
+               let url = try? FolderPreference.defaultFolder(in: pictures) {
+                folder = url
+                try? preference.remember(url)
+            } else {
+                message = L("选择保存文件夹…")
+            }
         case .unavailable:
             folder = nil
             message = L("上次的文件夹不可用，请重新选择")
@@ -597,7 +605,7 @@ struct MainView: View {
         let savePDF = settings.smartPDF
         let selectedCropAlgorithm = cropAlgorithm
         let selectedManualCrop = fitManualCrop(manualCrop)
-        let selectedManualA4 = lockManualCropToA4
+        let selectedManualA4 = lockManualCropToA4 ? manualCropA4Orientation : nil
         let selectedFreehand = freehandSelection
         let shouldCopy = !previewOnly && workflow == .single && settings.copyAfterCapture
         Task {

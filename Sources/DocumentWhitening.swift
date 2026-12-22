@@ -10,6 +10,8 @@ struct WhiteningOptions: Sendable {
     var reference: WhiteningReference?
     var controls: [String: Int]
     var automatic = false
+    var manual = false
+    var manualA4: A4CropOrientation?
     var flatten = false
 }
 
@@ -69,6 +71,8 @@ enum DocumentWhitening {
             "method": options.method, "strength": min(1, max(0, options.strength)), "tone": options.tone]
         if options.method == "smart" {
             job["automatic"] = options.automatic
+            job["manual"] = options.manual
+            job["manualA4"] = options.manualA4?.rawValue
             job["flatten"] = options.flatten
         }
         if let outline { job["outline"] = outline.points.map { [Double($0.x), Double($0.y)] } }
@@ -105,7 +109,7 @@ enum DocumentWhitening {
         }
         guard let source = CGImageSourceCreateWithURL(output as CFURL, nil),
               let rendered = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
-              (options.method == "smart" && options.automatic) ||
+              (options.method == "smart" && (options.automatic || options.manual) && outline == nil) ||
               (rendered.width == image.width && rendered.height == image.height) else { throw ScanProcessing.failure(L("净白输出尺寸不正确")) }
         let response = try JSONDecoder().decode(Response.self, from: Data(contentsOf: result))
         return (rendered, response.warnings)

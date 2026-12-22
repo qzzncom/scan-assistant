@@ -108,12 +108,10 @@
   "清除圈选": "Auswahl löschen",
   "取景": "Ausschnitt",
   "处理方式": "Bearbeitung",
-  "纸面净白": "Papier aufhellen",
   "彩色增强": "Farben verstärken",
   "黑白扫描": "Schwarzweiß",
   "自动亮度": "Auto-Helligkeit",
   "保留原色": "Originalfarben",
-  "净白算法": "Aufhellung",
   "智能展平": "Automatisch glätten",
   "背景估计": "Hintergrund schätzen",
   "白纸参考": "Weißreferenz",
@@ -599,5 +597,8 @@
   "关于": "Über",
   "开发者网站": "Entwicklerwebsite",
   "设置": "Einstellungen",
-  "版本 {0}": "Version {0}"
+  "版本 {0}": "Version {0}",
+  "未确认纸边，已保留整个选框": "Seitenränder unklar. Gesamte Auswahl beibehalten.",
+  "已铺满 A4": "A4-Seite ausgefüllt",
+  "已按手动选框校正页面": "Seite im Auswahlrahmen korrigiert"
 }

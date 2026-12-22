@@ -14,9 +14,21 @@ import numpy as np
 from flattener.scan import look
 from flattener.scan.pipeline import Scanner, ScanOptions, homography_grid, split_grid
 from flattener.scan.placement import dense_map
-from smart_page import ink_ratio
 
 _WHITE = (255, 255, 255)
+
+
+def a4_size(h, w, orientation):
+    long = min(3508, max(h, w))
+    short = max(1, round(long * 210 / 297))
+    return (long, short) if orientation == 'portrait' else (short, long)
+
+
+def stretch_a4(image, orientation):
+    h, w = a4_size(*image.shape[:2], orientation)
+    if (h, w) == image.shape[:2]:
+        return image
+    return cv.resize(image, (w, h), interpolation=cv.INTER_CUBIC)
 
 
 def _corners(grid):
@@ -38,6 +50,7 @@ class Page:
     # Output (height,width) divided by long side of the input frame.
     size: tuple
     blocked: str = ''
+    manual: bool = False
 
     @property
     def outline(self):
@@ -45,17 +58,22 @@ class Page:
         pts = np.concatenate([g[0], g[1:, -1], g[-1, -2::-1], g[-2:0:-1, 0]])
         return np.round(np.clip(pts, 0, 1), 5).tolist()
 
-    def render(self, bgr):
+    def render(self, bgr, *, a4=None):
         h, w = bgr.shape[:2]
         oh, ow = (max(2, round(s * max(h, w))) for s in self.size)
+        if a4:
+            oh, ow = a4_size(oh, ow, a4)
+        # A constrained selection never samples the desk beyond its bounds.
+        # Replicate its outermost pixels for the cubic interpolation kernel.
+        border = cv.BORDER_REPLICATE if self.manual or a4 else cv.BORDER_CONSTANT
         grid = self.grid * [w, h]
         if self.grid.shape[:2] == (2, 2):
             matrix = cv.getPerspectiveTransform(_corners(grid)-.5, _rectangle(ow, oh)-.5)
             return cv.warpPerspective(bgr, matrix, (ow, oh), flags=cv.INTER_CUBIC,
-                                      borderMode=cv.BORDER_CONSTANT, borderValue=_WHITE)
+                                      borderMode=border, borderValue=_WHITE)
         xy = dense_map(grid, (oh, ow))
         xy -= .5
-        return cv.remap(bgr, xy, None, cv.INTER_CUBIC, borderMode=cv.BORDER_CONSTANT,
+        return cv.remap(bgr, xy, None, cv.INTER_CUBIC, borderMode=border,
                         borderValue=_WHITE)
 
 
@@ -264,6 +282,66 @@ def _block(pages, reason):
     return pages
 
 
+def _outside_paper(gray, edge, axis, end):
+    """Require visible desk from the predicted edge out to the selection border."""
+    h, w = gray.shape
+    samples = np.linspace(.08, .92, 61)
+    points = np.column_stack([np.interp(samples, np.linspace(0, 1, len(edge)), v)
+                              for v in edge.T])
+    gap = np.abs(end - points[:, axis])
+    sign = 1 if end else -1
+    def sample(offsets):
+        xy = np.repeat(points[:, None], offsets.shape[1], axis=1)
+        xy[:, :, axis] += sign * offsets
+        return cv.remap(gray, np.float32(xy * [w, h] - .5), None,
+                        cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE).astype('f')
+    outer = sample(gap[:, None] * [.3, .52, .74, .94])
+    inner = sample(np.array([[-.012, -.021, -.032, -.045]]))
+    # A dark printed rule or text near the edge is not a continuous backdrop.
+    paper = np.percentile(inner, 70, axis=1)
+    desk = np.percentile(outer, 80, axis=1)
+    visible = (points[:, axis] - end) * -sign >= max(.008, 4 / (w if axis == 0 else h))
+    return (visible & (paper - desk > np.maximum(27, paper * .18))).mean() >= .58
+
+
+def _constrain_manual(page, bgr, full_shape):
+    """Anchor unconfirmed sides to the box without discarding interior curvature."""
+    gray = cv.cvtColor(bgr, cv.COLOR_BGR2GRAY)
+    grid = page.grid.copy()
+    confirmed = []
+    for axis in (0, 1):
+        mesh = grid if axis == 0 else grid.transpose(1, 0, 2)
+        field = mesh[:, :, axis]
+        t = np.linspace(0, 1, field.shape[1])
+        for end in (0, 1):
+            index = -1 if end else 0
+            edge = page.grid[:, index] if axis == 0 else page.grid[index]
+            trim = _outside_paper(gray, edge, axis, end)
+            confirmed.append(trim)
+            boundary = field[:, index].copy()
+            target = np.clip(boundary, 0, 1) if trim else end
+            # Fade corrections towards the centre. Limit the slope for large
+            # corrections to avoid folding the mesh over a narrow selection.
+            delta = target - boundary
+            power = min(4., .65 / max(.01, np.abs(delta).max()))
+            field += delta[:, None] * (1 - np.abs(t - end)) ** power
+            field[:, index] = target
+    dx = np.diff(grid, axis=1)[:-1]
+    dy = np.diff(grid, axis=0)[:, :-1]
+    if (np.any(dx[..., 0] <= 0) or np.any(dy[..., 1] <= 0)
+            or np.any(dx[..., 0]*dy[..., 1] <= dx[..., 1]*dy[..., 0])):
+        return None
+    h, w = full_shape[:2]
+    if all(confirmed):
+        size = page.size
+    elif any(confirmed):
+        width, height = _lengths(_corners(grid * [w, h]))
+        size = (height/max(h, w), width/max(h, w))
+    else:
+        size = (h/max(h, w), w/max(h, w))
+    return Page(grid, size, manual=True)
+
+
 class BookGeometry:
     """One scanner per scan session. preview() only uses the stateless ONNX gate;
     it may run concurrently with one call to detect(), which owns the plan cache."""
@@ -315,14 +393,37 @@ class BookGeometry:
     def preview(self, bgr, layout='auto'):
         return self._preview(bgr, layout)[0]
 
-    def _plans(self, bgr, split):
+    def manual_page(self, bgr):
+        """Plan a single sheet strictly within the rotated selection."""
+        h, w = bgr.shape[:2]
+        scale = min(1., 1080 / max(h, w))
+        low = cv.resize(bgr, None, fx=scale, fy=scale, interpolation=cv.INTER_AREA) if scale < 1 else bgr
+        pages = self._plans(low, False, manual=True)
+        if not pages:
+            # Same conservative four-corner fallback as independent sheets.
+            sheets = _sheets(cv.cvtColor(low, cv.COLOR_BGR2GRAY))
+            if len(sheets) == 1:
+                pages = [_page_from_quad(sheets[0], low.shape)]
+        if len(pages) != 1 or pages[0].blocked:
+            return None
+        page = pages[0]
+        # Avoid mistaking a diagram or a small inset for the selected document.
+        if cv.contourArea(np.float32(page.outline)) < .35:
+            return None
+        return _constrain_manual(page, low, bgr.shape)
+
+    def _plans(self, bgr, split, *, manual=False):
         # Flattener checks absolute input dimensions. A reduced capture may be
         # smaller than these even though the separate source frame is 4K.
         if max(bgr.shape[:2]) < 900:
             factor = 900/max(bgr.shape[:2])
             bgr = cv.resize(bgr, None, fx=factor, fy=factor, interpolation=cv.INTER_CUBIC)
         rgb = cv.cvtColor(bgr, cv.COLOR_BGR2RGB)
-        planned = self.scanner.plan(rgb, ScanOptions(pages='auto' if split else 1, passes=1))
+        # Manual selections already have the user's rotation. Never snap an
+        # unlocked sheet to a standard paper size, even if it is close to one.
+        options = (ScanOptions(pages=1, passes=1, aspect='estimate', orient='none')
+                   if manual else ScanOptions(pages='auto' if split else 1, passes=1))
+        planned = self.scanner.plan(rgb, options)
         results = self.scanner.split(planned)
         if any(p.plan is None for p in results):
             return []
@@ -407,11 +508,25 @@ class BookGeometry:
         return pages
 
 
+def _ink_support(ink):
+    """Attenuate low-contrast haze before sharpening, protecting narrow strokes."""
+    # Measure before page-dependent gain, which can amplify paper noise 18x.
+    fine = cv.GaussianBlur(ink, (0, 0), .60)
+    field = cv.GaussianBlur(fine, (0, 0), 2.1)
+    # Weak sharp ridges (including isolated decimal points) get a separate
+    # route to full weight, even when the surrounding area is blank.
+    ridge = cv.dilate(fine - field, np.ones((3, 3), np.uint8))
+    support = np.maximum((fine - .013) / .062, (ridge - .008) / .021)
+    np.clip(support, 0, 1, out=support)
+    return support * support * (3 - 2 * support)
+
+
 def enhance(bgr, mode):
     """No synthesized detail. All modes start with the full-resolution page."""
     if mode == 'color':
         return bgr.copy()
     gray = cv.cvtColor(bgr, cv.COLOR_BGR2GRAY)
+    from smart_page import ink_ratio
     ink = ink_ratio(gray)
     # A local paper field alone flattens the interior of a solid black diagram
     # to white. Apply a floor based on the overall paper level to preserve it.
@@ -424,15 +539,17 @@ def enhance(bgr, mode):
     contrast = float(np.percentile(center, 97))
     cap = 18 if max(h, w) < 1100 else 5
     gain = min(cap, max(1., .51/max(.01, contrast)))
+    support = _ink_support(ink)
     if gain > 10:
         ink = cv.GaussianBlur(ink, (0, 0), .53)
+    ink *= support
     ink += .45*(ink-cv.GaussianBlur(ink, (0, 0), 1.12))
     np.maximum(ink, 0, out=ink)
     # A soft shoulder increases faint ink contrast without clipping dark
     # strokes in grayscale. Black on white suppresses more show-through.
     ink *= gain/(1+(gain-1)*ink)
     if mode == 'gray':
-        return np.uint8(np.clip(248*(1-ink), 0, 255))
+        return np.uint8(np.clip(248*(1-ink) + 7*(1-support), 0, 255))
     if mode != 'bw':
         raise ValueError(tr("未知书页增强方式"))
     threshold = .016 + .027*min(1., contrast/.38)

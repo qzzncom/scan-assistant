@@ -53,7 +53,7 @@ impl Default for Settings {
             last_whitening: "smartPage".into(),
             whitening_strength: 0.5,
             whitening_tone: "soft".into(),
-            smart_strength: 1.,
+            smart_strength: 0.7,
             smart_tone: "strong".into(),
             smart_flatten: true,
             pdf: false,
@@ -172,6 +172,7 @@ pub struct Model {
     pub prefs: Settings,
     pub status: Status,
     pub advanced: bool,
+    pub tools_open: bool,
     pub active: bool,
     // Monotonic system uptime in seconds. No catch-up burst after sleep or slow OCR.
     pub deadline: Option<f64>,
@@ -221,6 +222,10 @@ impl Model {
         let s = &self.status;
         match name {
             "sync" => return "",
+            "tools" => {
+                self.tools_open = !self.tools_open;
+                return "";
+            }
             "stop" => {
                 self.stop();
                 return "";
@@ -310,7 +315,7 @@ impl Model {
                 "clear" => return "clear",
                 "style" if choice == "white" => p.enhancement = p.last_whitening.clone(),
                 "style" if OTHER.contains(&choice) => p.enhancement = choice.into(),
-                "white" if WHITE.contains(&choice) => p.enhancement = choice.into(),
+                "style" | "white" if WHITE.contains(&choice) => p.enhancement = choice.into(),
                 "tone" if p.smart() => p.smart_tone = choice.into(),
                 "tone" => p.whitening_tone = choice.into(),
                 "strength" => {

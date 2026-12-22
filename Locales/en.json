@@ -108,12 +108,10 @@
   "清除圈选": "Clear selection",
   "取景": "Framing",
   "处理方式": "Processing",
-  "纸面净白": "Whiten paper",
   "彩色增强": "Enhance color",
   "黑白扫描": "Black & white",
   "自动亮度": "Auto brightness",
   "保留原色": "Original colors",
-  "净白算法": "Whitening",
   "智能展平": "Smart flattening",
   "背景估计": "Estimate background",
   "白纸参考": "White reference",
@@ -599,5 +597,8 @@
   "关于": "About",
   "开发者网站": "Developer website",
   "设置": "Settings",
-  "版本 {0}": "Version {0}"
+  "版本 {0}": "Version {0}",
+  "未确认纸边，已保留整个选框": "Page edges unclear. Kept the entire selection.",
+  "已铺满 A4": "Filled the A4 page",
+  "已按手动选框校正页面": "Corrected the page within the manual selection"
 }

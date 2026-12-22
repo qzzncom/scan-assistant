@@ -33,6 +33,39 @@ def locate(rgb):
     return page.image, notes
 
 
+def _paper_without_ringing(gray, bg, scale, k):
+    """Cap a closing estimate inflated by the camera's bright stroke outlines."""
+    # A closed image propagates bright sharpening lobes into the white gaps
+    # between strokes. Sample unprinted paper beyond the lobes instead.
+    dark = cv.compare(gray, cv.convertScaleAbs(bg, alpha=.68), cv.CMP_LT)
+    if cv.countNonZero(dark) == 0:
+        return bg
+    radius = max(3, round(6 * scale))
+    excluded = cv.dilate(dark, np.ones((2*radius+1, 2*radius+1), 'uint8'))
+    valid = 1 - (excluded >> 7)
+    h, w = gray.shape
+    small = (max(1, w//4), max(1, h//4))
+
+    def average(values):
+        reduced = cv.resize(values.astype('f'), small, interpolation=cv.INTER_AREA)
+        return cv.GaussianBlur(reduced, (0, 0), max(2, 6*scale),
+                               borderType=cv.BORDER_REPLICATE)
+
+    # Normalized convolution. Dense ink with too little surrounding paper
+    # keeps the original field. Only the background estimate is downsampled.
+    mass = average(valid)
+    paper = average(gray * valid) / np.maximum(mass, .01)
+    confidence = np.clip((mass - .025) / .07, 0, 1)
+    near = cv.dilate(excluded, np.ones((k, k), 'uint8'))
+    paper = cv.resize(paper, (w, h), interpolation=cv.INTER_LINEAR)
+    excess = bg - paper
+    correction = np.clip(excess - 1, 0, 60) * np.clip((excess - 3) / 6, 0, 1)
+    correction *= cv.resize(confidence, (w, h), interpolation=cv.INTER_LINEAR)
+    correction[near == 0] = 0
+    # Avoid introducing negative ringing before the final sharpening pass.
+    return np.minimum(bg, np.maximum(gray, bg - correction))
+
+
 def ink_ratio(gray):
     scale = np.clip(min(gray.shape) / 2100, .25, 2)
     k = max(7, round(25 * scale) | 1)
@@ -40,6 +73,7 @@ def ink_ratio(gray):
                          cv.getStructuringElement(cv.MORPH_ELLIPSE, (k, k)),
                          borderType=cv.BORDER_REPLICATE)
     bg = cv.GaussianBlur(bg, (0, 0), 5 * scale, borderType=cv.BORDER_REPLICATE)
+    bg = _paper_without_ringing(gray, bg, scale, k)
     return 1 - (gray.astype('f') + 1) / (bg.astype('f') + 1)
 
 
@@ -126,12 +160,29 @@ def margin_mask(rgb, gray):
     return np.isin(labels, edges[edges != 0])
 
 
-def scan(rgb, *, automatic, flatten, strength, strong):
+def manual_sheet(rgb, orientation):
+    from book_geometry import BookGeometry, stretch_a4
+    h, w = rgb.shape[:2]
+    page = None
+    if min(h, w) >= 160 and max(h, w) <= 4 * min(h, w) and np.ptp(rgb) >= 15:
+        page = BookGeometry().manual_page(cv.cvtColor(rgb, cv.COLOR_RGB2BGR))
+    if page is None:
+        return (stretch_a4(rgb, orientation) if orientation else rgb,
+                [tr("未确认纸边，已保留整个选框")])
+    # The mesh remaps RGB channels independently, at the original resolution.
+    return page.render(rgb, a4=orientation), [tr("已按手动选框校正页面")]
+
+
+def scan(rgb, *, automatic, flatten, strength, strong, manual=False, manual_a4=None):
     if not 0 <= strength <= 1:
         raise ValueError(tr("净白强度无效"))
     notes = []
     if automatic:
         rgb, notes = locate(rgb)
+    elif manual:
+        rgb, notes = manual_sheet(rgb, manual_a4)
+        if manual_a4:
+            notes.append(tr("已铺满 A4"))
     gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
     ink = ink_ratio(gray)
     if automatic:

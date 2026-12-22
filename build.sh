@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>高拍扫描助手</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.33</string>
+<key>CFBundleShortVersionString</key><string>0.36</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>NSCameraUsageDescription</key><string>需要使用高拍仪或摄像头拍摄文件。</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

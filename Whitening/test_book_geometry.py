@@ -94,3 +94,49 @@ class GeometryTests(unittest.TestCase):
             # On a page with only low-contrast print apply stronger gain.
             faint = enhance(paper[:400], mode)
             self.assertGreater(int(faint[66, 160])-int(faint[55, 160]), 50)
+
+
+class ManualGeometryTests(unittest.TestCase):
+    def test_keep_unconfirmed_sides_and_interior_warp(self):
+        from book_geometry import _constrain_manual
+        x, y = np.meshgrid(np.linspace(0, 1, 31), np.linspace(0, 1, 45))
+        grid = np.stack([.1 + .8*x, .1 + .8*y + .014*np.sin(x*np.pi)], axis=-1)
+        page = Page(grid, (.8, .5))
+        image = np.full((720, 480, 3), 210, np.uint8)
+        image[:, 42:46] = 15  # a printed rule is not a desk
+        fixed = _constrain_manual(page, image, image.shape)
+        self.assertEqual(fixed.render(image).shape, image.shape)
+        np.testing.assert_allclose(fixed.grid[[0, -1], :, 1], [[0]*31, [1]*31])
+        np.testing.assert_allclose(fixed.grid[:, [0, -1], 0], [[0, 1]]*45)
+        self.assertGreater(np.ptp(fixed.grid[22, :, 1]), .008)
+        image[:, :48] = 55
+        fixed = _constrain_manual(page, image, image.shape)
+        np.testing.assert_allclose(fixed.grid[:, 0, 0], .1)
+        np.testing.assert_allclose(fixed.grid[:, -1, 0], 1.)
+        self.assertEqual(fixed.render(image).shape[:2], (720, 432))
+
+    def test_manual_a4_renders_to_the_edges(self):
+        x, y = np.meshgrid(np.linspace(0, 1, 31), np.linspace(0, 1, 45))
+        page = Page(np.stack([x, y], axis=-1), (.8, 1.))
+        im = np.full((480, 600, 3), 180, np.uint8)
+        im[:6] = im[-6:] = im[:, :6] = im[:, -6:] = 32
+        for orientation, size in [('portrait', (600, 424)), ('landscape', (424, 600))]:
+            image = page.render(im, a4=orientation)
+            self.assertEqual(image.shape[:2], size)
+            self.assertLess(image[[1, -2]].max(), 50)
+            self.assertLess(image[:, [1, -2]].max(), 50)
+
+    def test_paper_haze_preserves_faint_line_dot_and_graphics(self):
+        gray = np.full((720, 540), 209, 'uint8')
+        gray[90:96, 90:420] -= 6
+        gray[162, 90:402] -= 16
+        gray[230:233, 113:116] -= 43
+        gray[351:376, 51:494] = 30
+        gray[445:470, 51:494] = 30
+        paper = cv.cvtColor(gray, cv.COLOR_GRAY2BGR)
+        for mode in ('gray', 'bw'):
+            result = enhance(paper, mode)
+            self.assertGreater(result[92, 240], 248)
+            self.assertLess(result[162, 199], 239)
+            self.assertLess(result[231, 114], 210)
+            self.assertLess(result[359, 85], 100)

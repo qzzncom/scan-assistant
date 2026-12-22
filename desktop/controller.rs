@@ -75,7 +75,17 @@ impl Controller {
             .nth(1)
             .map(PathBuf::from)
             .filter(|p| p.is_file());
-        Self::with_source(home, source)
+        let mut controller = Self::with_source(home, source);
+        if controller.setup.folder.is_none()
+            && let Some(user) = std::env::home_dir()
+        {
+            let folder = user.join("Pictures").join("Scan Assistant");
+            if fs::create_dir_all(&folder).is_ok() {
+                controller.setup.folder = Some(folder);
+                controller.refresh();
+            }
+        }
+        controller
     }
     pub fn with_source(home: PathBuf, source: Option<PathBuf>) -> Self {
         let _ = fs::create_dir_all(&home);

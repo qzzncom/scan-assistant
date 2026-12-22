@@ -20,7 +20,7 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 import cv2 as cv
 import numpy as np
-from book_geometry import _page_from_quad, _quads, enhance
+from book_geometry import _page_from_quad, _quads, enhance, stretch_a4
 from book_stream import Stream, motion_sample, moved, small
 from PIL import Image
 from smart_page import guides, ink_ratio, scan, straighten
@@ -121,7 +121,7 @@ def crop_page(image, mode, config):
     return _page_from_quad(candidates[0], gray.shape).render(image), None
 
 
-def process_page(source, cfg):
+def process_page(source, cfg, notices=None):
     p = cfg["prefs"]
     mode = p["cropAlgorithm"] if p["cropEnabled"] else "full"
     style = p["enhancement"]
@@ -166,14 +166,23 @@ def process_page(source, cfg):
         mask = None
     if not image.size:
         raise ValueError(tr("选框太小"))
+    orientation = None
+    if mode == "manual" and p["lockManualCropToA4"]:
+        orientation = p.get("manualCropA4Orientation") or (
+            "portrait" if image.shape[0] >= image.shape[1] else "landscape"
+        )
     if style == "smartPage":
-        image, _ = scan(
+        image, notes = scan(
             cv.cvtColor(image, cv.COLOR_BGR2RGB),
             automatic=auto,
+            manual=mode == "manual",
+            manual_a4=orientation,
             flatten=p["smartFlatten"] and mask is None,
             strength=p["smartStrength"],
             strong=p["smartTone"] == "strong",
         )
+        if notices is not None and mode == "manual":
+            notices.extend(notes)
     elif style == "whiteEstimated":
         fields, _ = process(
             cv.cvtColor(image, cv.COLOR_BGR2RGB).astype("f") / 255,
@@ -209,10 +218,10 @@ def process_page(source, cfg):
                 image = straighten(image, rows)[0]
             else:
                 image = cv.merge([straighten(c, rows)[0] for c in cv.split(image)])
-    if mode in ("automatic", "vision", "paperContour") or (
-        mode == "manual" and p["lockManualCropToA4"]
-    ):
+    if mode in ("automatic", "vision", "paperContour"):
         image = a4(image)
+    elif orientation and style != "smartPage":
+        image = stretch_a4(image, orientation)
     return image
 
 
@@ -460,13 +469,14 @@ class Desktop:
             self.raw = None
             path = Path(cmd["path"])
             try:
-                out = process_page(image, job)
+                notes = []
+                out = process_page(image, job, notes)
                 write_exclusive(path, jpg(out))
                 if job["prefs"]["smartPDF"]:
                     write_exclusive(path.with_suffix(".pdf"), pdf_page(path))
             except Exception as e:
                 raise ValueError(tr("原片 {0} 已保留。{1}", path.name, e)) from e
-            emit(type="saved", message=tr("已保存 ") + path.name, path=str(path))
+            emit(type="saved", message=" · ".join([tr("已保存 ") + path.name, *notes]), path=str(path))
         elif action == "startBook":
             if self.stream is None:
                 self.stream = Stream(cmd["folder"], lambda **p: self.events.put(p))

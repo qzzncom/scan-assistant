@@ -42,6 +42,8 @@ def run(job):
             bgr[inside == 0] = bgr[inside != 0][labels[inside == 0]-1]
         result, notes = scan(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB),
                              automatic=job['automatic'], flatten=job['flatten'],
+                             manual=job.get('manual', False) and 'outline' not in job,
+                             manual_a4=job.get('manualA4'),
                              strength=job['strength'], strong=job['tone'] == 'strong')
         if 'outline' in job:
             result[inside == 0] = 255

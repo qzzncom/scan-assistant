@@ -63,23 +63,28 @@ enum ScanProcessing {
         guard corrected.extent.width>=64,corrected.extent.height>=64,corrected.extent.width*corrected.extent.height<=12_000_000,let result=context.createCGImage(corrected,from:corrected.extent) else{throw failure(L("矫正范围不可靠，保留原图"))}
         return result
     }
-    static func a4Canvas(_ image:CGImage) throws -> CGImage {
-        let portrait=image.height>=image.width
+    static func a4Canvas(_ image:CGImage, stretchTo orientation: A4CropOrientation? = nil) throws -> CGImage {
+        let portrait = orientation.map { $0 == .portrait } ?? (image.height >= image.width)
         let long=min(3508,max(image.width,image.height))
         let short=max(1,Int((Double(long)*210/297).rounded()))
         let width=portrait ? short:long, height=portrait ? long:short
         guard let c=CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:0,
             space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {throw failure(L("A4排版失败"))}
-        c.setFillColor(CGColor(gray:1,alpha:1));c.fill(CGRect(x:0,y:0,width:width,height:height))
-        let scale=min(Double(width)/Double(image.width),Double(height)/Double(image.height))
-        let w=Double(image.width)*scale,h=Double(image.height)*scale
+        var destination = CGRect(x: 0, y: 0, width: width, height: height)
+        if orientation == nil {
+            c.setFillColor(CGColor(gray: 1, alpha: 1))
+            c.fill(destination)
+            let scale = min(Double(width)/Double(image.width), Double(height)/Double(image.height))
+            let w = Double(image.width)*scale, h = Double(image.height)*scale
+            destination = CGRect(x: (Double(width)-w)/2, y: (Double(height)-h)/2, width: w, height: h)
+        }
         c.interpolationQuality = .high
-        c.draw(image,in:CGRect(x:(Double(width)-w)/2,y:(Double(height)-h)/2,width:w,height:h))
+        c.draw(image, in: destination)
         guard let result=c.makeImage() else {throw failure(L("A4排版失败"))};return result
     }
 
     struct Result { let data: Data; let message: String; let warning: Bool }
-    static func process(_ data: Data, rotation: Int, crop: Bool, enhancement: String, flatField: FlatFieldReference? = nil, deskew: Bool = false, cropAlgorithm: CropAlgorithm = .automatic, manualCrop: ManualCrop = .initial, manualA4: Bool = false, freehandSelection: FreehandSelection? = nil, whitening: WhiteningOptions? = nil) throws -> Result {
+    static func process(_ data: Data, rotation: Int, crop: Bool, enhancement: String, flatField: FlatFieldReference? = nil, deskew: Bool = false, cropAlgorithm: CropAlgorithm = .automatic, manualCrop: ManualCrop = .initial, manualA4: A4CropOrientation? = nil, freehandSelection: FreehandSelection? = nil, whitening: WhiteningOptions? = nil) throws -> Result {
         if let whitening {
             return try processWhitening(data, rotation: rotation, crop: crop, cropAlgorithm: cropAlgorithm,
                 manualCrop: manualCrop, manualA4: manualA4, outline: freehandSelection,
@@ -109,8 +114,8 @@ enum ScanProcessing {
         if let manualSelection {
             guard let page = manualSelection.crop(image) else { throw failure(L("无法按预览框裁切")) }
             image = page
-            layoutA4 = manualA4
-            message = manualA4 ? L("已按手动框选裁切并排成 A4") : L("已按手动框选裁切")
+            layoutA4 = manualA4 != nil
+            message = layoutA4 ? L("已按手动框选裁切并排成 A4") : L("已按手动框选裁切")
         } else if usesFreehand {
             message = L("已保留圈内内容，圈外填白")
         } else if crop {
@@ -145,7 +150,7 @@ enum ScanProcessing {
                 notices.append(error.localizedDescription)
             }
         }
-        if layoutA4 { image = try a4Canvas(image) }
+        if layoutA4 { image = try a4Canvas(image, stretchTo: cropAlgorithm == .manual ? manualA4 : nil) }
         if enhancement != "none" && enhancement != "autoPaper" {
             do { image = try enhance(image, mode:enhancement) }
             catch { warning = true; message += L("；增强失败：{0}", error.localizedDescription) }
@@ -159,7 +164,7 @@ enum ScanProcessing {
         return Result(data:output as Data, message:message, warning:warning)
     }
     private static func processWhitening(_ data: Data, rotation: Int, crop: Bool, cropAlgorithm: CropAlgorithm,
-        manualCrop: ManualCrop, manualA4: Bool, outline: FreehandSelection?, deskew: Bool,
+        manualCrop: ManualCrop, manualA4: A4CropOrientation?, outline: FreehandSelection?, deskew: Bool,
         options: WhiteningOptions) throws -> Result {
         let smart = options.method == "smart"
         guard crop || smart else { throw failure(L("净白需要限定纸张范围，请在「裁切范围」选择手动框选并将选框放在纸内")) }
@@ -182,7 +187,9 @@ enum ScanProcessing {
         case _ where !crop || autoPage:
             layoutA4 = autoPage
         case .manual:
-            selection = manualCrop; layoutA4 = manualA4
+            selection = manualCrop
+            // Smart manual pages render straight into the final dimensions on the mesh.
+            layoutA4 = !smart && manualA4 != nil
         case .freehand:
             guard let outline else { throw failure(L("请先画出要保留的范围")) }
             selection = outline.boundingCrop; freehand = outline
@@ -216,6 +223,8 @@ enum ScanProcessing {
         if smart {
             var settings = options
             settings.automatic = autoPage
+            settings.manual = crop && cropAlgorithm == .manual
+            settings.manualA4 = settings.manual ? manualA4 : nil
             settings.flatten = deskew && freehand == nil
             let result = try DocumentWhitening.apply(image, options: settings, outline: relativeOutline)
             image = result.0; notices += result.1
@@ -226,7 +235,7 @@ enum ScanProcessing {
         if let relativeOutline { image = try relativeOutline.cropAndFillOutsideWhite(image) }
         if !smart, quad != nil, deskew, let angle = TextDeskew.angle(for: image),
            let corrected = TextDeskew.corrected(image, degrees: angle) { image = corrected }
-        if layoutA4 { image = try a4Canvas(image) }
+        if layoutA4 { image = try a4Canvas(image, stretchTo: cropAlgorithm == .manual ? manualA4 : nil) }
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { throw failure(L("无法生成照片")) }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.96] as CFDictionary)

@@ -48,3 +48,32 @@ class SmartPageTests(unittest.TestCase):
         gray = np.full((64, 83), 220, 'uint8')
         self.assertEqual(guides(ink_ratio(gray)), [])
         self.assertFalse(straighten(gray, [])[1])
+
+    def test_sharpened_halos_do_not_turn_gaps_gray(self):
+        from book_geometry import enhance
+        gray = np.full((1200, 940), 199, np.uint8)
+        for y in range(150, 1050, 60):
+            for x in range(50, 850, 40):
+                gray[y:y+26, x-3:x+8] = 254
+                gray[y:y+26, x:x+5] = 16
+        # A one-pixel pencil stroke and a dot near print must remain distinct.
+        gray[162, 61:80] = 168
+        gray[170:173, 61:64] = 90
+        ink = ink_ratio(gray)
+        self.assertLess(ink[155, 59], .023)
+        self.assertGreater(ink[162, 65], .12)
+        self.assertGreater(ink[171, 62], .45)
+        rgb = cv.cvtColor(gray, cv.COLOR_GRAY2RGB)
+        single, _ = scan(rgb, automatic=False, flatten=False, strength=.7, strong=True)
+        for result in [single, enhance(rgb, 'bw'), enhance(rgb, 'gray')]:
+            self.assertGreaterEqual(result[155, 59], 249)
+            self.assertLess(result[155, 52], 65)
+            self.assertLess(result[171, 62], 165)
+
+    def test_dense_ink_and_tiny_selections_are_finite(self):
+        for shape in [(2, 3), (600, 450)]:
+            gray = np.full(shape, 220, np.uint8)
+            gray[:, ::2] = 0
+            ink = ink_ratio(gray)
+            self.assertEqual(ink.shape, gray.shape)
+            self.assertTrue(np.isfinite(ink).all())

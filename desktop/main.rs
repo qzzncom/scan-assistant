@@ -329,7 +329,14 @@ fn render_control(ui: Ui, spec: ReadSignal<Value>) -> AnyElement {
             .flex_1()
             .child(key(
                 move || {
-                    if spec.get()["value"] == true {
+                    if id == "tools" {
+                        let arrow = if spec.get()["value"] == true {
+                            "▴"
+                        } else {
+                            "▾"
+                        };
+                        format!("{}  {arrow}", title())
+                    } else if spec.get()["value"] == true {
                         tr("收起高级选项").into()
                     } else {
                         tr("高级选项  ▾").into()

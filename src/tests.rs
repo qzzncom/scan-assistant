@@ -106,7 +106,7 @@ fn paper_crop_and_whitening_profiles_are_preserved() {
     m.dispatch("style", &json!("white"), 0.);
     assert_eq!(m.prefs.enhancement, "whiteEstimated");
     assert_eq!(m.prefs.whitening_strength, 0.35);
-    assert_eq!(m.prefs.smart_strength, 1.);
+    assert_eq!(m.prefs.smart_strength, 0.7);
 }
 #[test]
 fn book_controls_obey_worker_state() {
@@ -177,4 +177,49 @@ fn original_reservation_respects_outputs_and_concurrent_saves() {
     ids.sort();
     assert_eq!(ids, vec![0, 1, 2, 3, 4, 5]);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn single_and_timed_offer_smart_flattening_directly() {
+    let mut m = ready();
+    for workflow in ["single", "timed"] {
+        m.dispatch("workflow", &json!(workflow), 0.);
+        m.dispatch("crop", &json!("manual"), 0.);
+        m.dispatch("style", &json!("none"), 0.);
+        let screen = m.screen();
+        let style = screen
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .find(|r| r.key == "style")
+            .unwrap();
+        assert_eq!(style.controls[0]["items"][0][0], "smartPage");
+        m.dispatch("style", &json!("smartPage"), 0.);
+        assert!(m.prefs.smart());
+        assert_eq!(m.prefs.crop(), "manual");
+    }
+}
+
+#[test]
+fn quick_start_keeps_fine_tuning_and_tools_optional() {
+    let mut m = ready();
+    let visible = |model: &Model, key: &str| {
+        model
+            .screen()
+            .sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .any(|r| r.key == key)
+    };
+    assert!(m.can_primary() && m.prefs.smart());
+    assert_eq!(m.prefs.crop(), "automatic");
+    assert!(visible(&m, "style") && visible(&m, "advanced") && visible(&m, "tools"));
+    assert!(!visible(&m, "tone") && !visible(&m, "strength") && !visible(&m, "organizeTask"));
+    m.dispatch("advanced", &Value::Null, 0.);
+    assert!(visible(&m, "tone") && visible(&m, "strength"));
+    m.dispatch("advanced", &Value::Null, 0.);
+    m.dispatch("style", &json!("whiteReference"), 0.);
+    assert!(visible(&m, "calibrateWhite"));
+    m.dispatch("tools", &Value::Null, 0.);
+    assert!(visible(&m, "organizeTask"));
 }

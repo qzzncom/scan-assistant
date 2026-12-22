@@ -226,9 +226,11 @@ impl Model {
             let mut image = vec![choices(
                 "style",
                 tr("处理方式"),
-                if p.white() { "white" } else { &p.enhancement },
+                &p.enhancement,
                 &[
-                    ("white", tr("纸面净白")),
+                    ("smartPage", tr("智能展平")),
+                    ("whiteEstimated", tr("背景估计")),
+                    ("whiteReference", tr("白纸参考")),
                     ("homework", tr("彩色增强")),
                     ("scan", tr("黑白扫描")),
                     ("autoPaper", tr("自动亮度")),
@@ -238,19 +240,25 @@ impl Model {
                 edit,
             )];
             let mut hint = String::new();
-            if p.white() {
-                image.push(choices(
-                    "white",
-                    tr("净白算法"),
-                    &p.enhancement,
-                    &[
-                        ("smartPage", tr("智能展平")),
-                        ("whiteEstimated", tr("背景估计")),
-                        ("whiteReference", tr("白纸参考")),
-                    ],
-                    false,
-                    edit,
+            if p.enhancement == "whiteReference" {
+                image.push(row(
+                    if s.has_reference {
+                        tr("已校准")
+                    } else {
+                        tr("未校准")
+                    },
+                    vec![button(
+                        "calibrateWhite",
+                        tr("白纸校准…"),
+                        edit && s.ready && self.selection_ready(),
+                    )],
                 ));
+                if !s.has_reference {
+                    hint = tr("请铺好白纸并校准，机位和灯光保持不变。").into();
+                }
+            }
+            image.push(row("",vec![json!({"id":"advanced","kind":"disclosure","title":tr("高级选项"),"value":self.advanced,"enabled":edit})]));
+            if self.advanced && p.white() {
                 image.push(choices(
                     "tone",
                     tr("笔迹处理"),
@@ -280,58 +288,39 @@ impl Model {
                         p.whitening_strength
                     };
                 image.push(row(tr("净白强度"),vec![json!({"id":"strength","title":tr("净白强度"),"kind":"slider","value":value.round(),"enabled":edit})]));
-                if p.enhancement == "whiteReference" {
-                    image.push(row(
-                        if s.has_reference {
-                            tr("已校准")
-                        } else {
-                            tr("未校准")
-                        },
-                        vec![button(
-                            "calibrateWhite",
-                            tr("白纸校准…"),
-                            edit && s.ready && self.selection_ready(),
-                        )],
-                    ));
-                    if !s.has_reference {
-                        hint = tr("请铺好白纸并校准，机位和灯光保持不变。").into();
-                    }
-                }
             }
             let flatten = p.smart() && p.crop() != "freehand";
             let deskew = !p.smart() && !matches!(p.crop(), "full" | "manual" | "freehand");
-            if flatten || deskew || !p.white() {
-                image.push(row("",vec![json!({"id":"advanced","kind":"disclosure","title":tr("高级选项"),"value":self.advanced,"enabled":edit})]));
-                if self.advanced {
-                    if flatten {
-                        image.push(toggle(
-                            "flatten",
-                            tr("按文字行校正弯曲"),
-                            p.smart_flatten,
-                            edit,
-                        ));
-                    }
-                    if deskew {
-                        image.push(toggle("deskew", tr("文字行纠偏"), p.text_deskew, edit));
-                    }
-                    if !p.white() {
-                        image.push(toggle(
-                            "flat",
-                            tr("A4 光照补偿"),
-                            p.flat_enabled && s.has_flat,
-                            edit && s.has_flat,
-                        ));
-                        image.push(row(
-                            "",
-                            vec![button(
-                                "calibrateFlat",
-                                tr("校准 A4 光照…"),
-                                edit && s.ready,
-                            )],
-                        ));
-                    }
+            if self.advanced {
+                if flatten {
+                    image.push(toggle(
+                        "flatten",
+                        tr("按文字行校正弯曲"),
+                        p.smart_flatten,
+                        edit,
+                    ));
+                }
+                if deskew {
+                    image.push(toggle("deskew", tr("文字行纠偏"), p.text_deskew, edit));
+                }
+                if !p.white() {
+                    image.push(toggle(
+                        "flat",
+                        tr("A4 光照补偿"),
+                        p.flat_enabled && s.has_flat,
+                        edit && s.has_flat,
+                    ));
+                    image.push(row(
+                        "",
+                        vec![button(
+                            "calibrateFlat",
+                            tr("校准 A4 光照…"),
+                            edit && s.ready,
+                        )],
+                    ));
                 }
             }
+
             sections.push(Section {
                 title: tr("图像").into(),
                 rows: image,
@@ -385,11 +374,7 @@ impl Model {
                 ));
             }
         }
-        sections.push(Section {
-            title: tr("保存").into(),
-            rows: output,
-            hint: String::new(),
-        });
+        output.push(row("", vec![json!({"id":"tools","kind":"disclosure","title":tr("智能整理"),"value":self.tools_open,"enabled":true})]));
         let info = &s.organizer;
         let count = crate::organizer::available(info, p.book(), s.count);
         let external = info["external"].as_u64().unwrap_or(0) > 0;
@@ -466,10 +451,17 @@ impl Model {
         if hints.is_empty() {
             hints.push(tr("按当前页序整理。结果另存，原片不变。"))
         }
+        if self.tools_open {
+            output.extend(rows);
+        }
         sections.push(Section {
-            title: tr("智能整理").into(),
-            rows,
-            hint: hints.join(" · "),
+            title: tr("保存").into(),
+            rows: output,
+            hint: if self.tools_open {
+                hints.join(" · ")
+            } else {
+                String::new()
+            },
         });
         screen
     }

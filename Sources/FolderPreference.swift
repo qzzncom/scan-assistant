@@ -5,6 +5,15 @@ struct FolderPreference {
     private let key = "scan.lastFolderBookmark"
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
+    static func defaultFolder(in pictures: URL) throws -> URL {
+        let url = pictures.appendingPathComponent("Scan Assistant", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        guard FileManager.default.isWritableFile(atPath: url.path) else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        return url
+    }
+
     func remember(_ url: URL) throws {
         let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
         defaults.set(bookmark, forKey: key)

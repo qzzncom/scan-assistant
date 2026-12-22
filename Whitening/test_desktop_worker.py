@@ -86,3 +86,31 @@ class PortableTests(unittest.TestCase):
         d.camera = Camera()
         self.assertTrue(np.array_equal(d.settled(), self.paper))
         self.assertGreaterEqual(d.camera.reads, 5)
+
+
+class ManualSmartTests(unittest.TestCase):
+    def test_manual_smart_is_local_and_precedes_whitening(self):
+        from unittest.mock import patch
+        from book_geometry import Page
+        p = dict(cropEnabled=True, cropAlgorithm="manual", enhancement="smartPage",
+                 flatEnabled=False, lockManualCropToA4=False, smartFlatten=False,
+                 smartStrength=.4, smartTone="soft")
+        cfg = dict(prefs=p, box=[.25, .25, .5, .5], turn=0)
+        frame = np.zeros((800, 1000, 3), np.uint8)
+        frame[200:600, 250:750] = 190
+        frame[250:253, 309:414] = 20
+        x, y = np.meshgrid(np.linspace(0, 1, 31), np.linspace(0, 1, 45))
+        page = Page(np.stack([x, y], axis=-1), (.7, 1.))
+        with patch('book_geometry.BookGeometry') as engine:
+            plan = engine.return_value.manual_page
+            plan.return_value = page
+            self.assertEqual(process_page(frame, cfg).shape, (350, 500))
+            np.testing.assert_array_equal(plan.call_args.args[0], frame[200:600, 250:750])
+            p.update(lockManualCropToA4=True, manualCropA4Orientation="landscape")
+            self.assertEqual(process_page(frame, cfg).shape, (354, 500))
+            p.update(manualCropA4Orientation="portrait")
+            self.assertEqual(process_page(frame, cfg).shape, (500, 354))
+            plan.return_value = None
+            self.assertEqual(process_page(frame, cfg).shape, (500, 354))
+            p.update(lockManualCropToA4=False)
+            self.assertEqual(process_page(frame, cfg).shape, (400, 500))

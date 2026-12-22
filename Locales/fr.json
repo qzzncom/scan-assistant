@@ -108,12 +108,10 @@
   "清除圈选": "Désélectionner",
   "取景": "Cadrage",
   "处理方式": "Traitement",
-  "纸面净白": "Blanchir le papier",
   "彩色增强": "Renforcer les couleurs",
   "黑白扫描": "Noir et blanc",
   "自动亮度": "Luminosité auto",
   "保留原色": "Couleurs d’origine",
-  "净白算法": "Blanchiment",
   "智能展平": "Aplatissement auto",
   "背景估计": "Estimer le fond",
   "白纸参考": "Référence blanche",
@@ -599,5 +597,8 @@
   "关于": "À propos",
   "开发者网站": "Site du développeur",
   "设置": "Réglages",
-  "版本 {0}": "Version {0}"
+  "版本 {0}": "Version {0}",
+  "未确认纸边，已保留整个选框": "Contours incertains. Sélection entière conservée.",
+  "已铺满 A4": "Page A4 remplie",
+  "已按手动选框校正页面": "Page corrigée dans la sélection manuelle"
 }
